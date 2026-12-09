@@ -16,7 +16,7 @@ Checks the Ennead HoYoverse API for new active redemption codes every 15 minutes
 4. In **Settings → Actions → General → Workflow permissions**, allow read and write access to repository contents.
 5. In the **Actions** tab, enable workflows if prompted. Run **Check HoYoverse redemption codes** once manually, or wait for the next scheduled run.
 
-The schedule runs at 7, 22, 37, and 52 minutes past each hour (UTC), which is a 15-minute interval. GitHub may delay scheduled runs during busy periods.
+The schedule runs at 0, 15 and 45 minutes past each hour (UTC), which is a 15-minute interval. GitHub may delay scheduled runs during busy periods.
 
 `GAME` must be set to one of the slugs above; the value selects the API endpoint. The first successful run for each game records its currently active codes as a baseline and does not send notifications for them. Later runs notify only codes newly appearing in that game's active-code list. Seen codes are stored separately per game, and the workflow commits the small state file to the repository so notifications are not repeated between runs.
 

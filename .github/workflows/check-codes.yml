@@ -1,0 +1,44 @@
+name: Check HoYoverse redemption codes
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: redemption-code-check
+  cancel-in-progress: false
+
+jobs:
+  check-codes:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Find and notify new codes
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GAME: ${{ vars.GAME }}
+        run: python scripts/notify_codes.py
+
+      - name: Save notification state
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f data/seen_active_codes.json ]; then
+            git add data/seen_active_codes.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Update seen redemption codes"
+              git push
+            fi
+          fi

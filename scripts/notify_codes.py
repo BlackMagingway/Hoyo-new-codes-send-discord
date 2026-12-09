@@ -35,7 +35,10 @@ def get_game():
 def fetch_active_codes(game):
     request = Request(
         f"{API_BASE_URL}/{quote(game, safe='')}/codes",
-        headers={"Accept": "application/json"},
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "HoyoCodeNotifier/1.0",
+        },
     )
     with urlopen(request, timeout=20) as response:
         payload = json.load(response)
@@ -160,6 +163,13 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (HTTPError, URLError) as error:
+    except HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace").strip()
+        print(
+            f"HTTP {error.code} from {error.url}: {detail or error.reason}",
+            file=sys.stderr,
+        )
+        raise
+    except URLError as error:
         print(f"Request failed: {error}", file=sys.stderr)
         raise

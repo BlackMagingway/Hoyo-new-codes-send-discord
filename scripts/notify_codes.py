@@ -128,7 +128,10 @@ def send_notification(webhook_url, content):
     request = Request(
         webhook_url,
         data=body,
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "HoyoCodeNotifier/1.0",
+        },
         method="POST",
     )
     with urlopen(request, timeout=20) as response:

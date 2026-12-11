@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 
 
 API_BASE_URL = "https://api.ennead.cc/mihoyo"
+REDEEM_URL = "https://planet.hoyoverse.com/ja-jp/redeem?code="
 STATE_PATH = Path(__file__).resolve().parents[1] / "data" / "seen_active_codes.json"
 DISCORD_CONTENT_LIMIT = 1900
 GAMES = {
@@ -18,14 +19,6 @@ GAMES = {
     "honkai": "崩壊3rd",
     "themis": "未定事件簿",
     "petitplanet": "Petit Planet",
-}
-REDEEM_URLS = {
-    "genshin": "https://genshin.hoyoverse.com/ja/gift?code=",
-    "starrail": "https://hsr.hoyoverse.com/gift?code=",
-    "zenless": "https://zenless.hoyoverse.com/redemption?code=",
-    "honkai": None,
-    "themis": "https://tot.hoyoverse.com/gift/?code=",
-    "petitplanet": "https://planet.hoyoverse.com/ja-jp/redeem?code=",
 }
 
 
@@ -49,6 +42,9 @@ def fetch_active_codes(game):
     )
     with urlopen(request, timeout=20) as response:
         payload = json.load(response)
+
+    if not isinstance(payload, dict):
+        raise ValueError("API response must be a JSON object")
 
     active = payload.get("active")
     if not isinstance(active, list):
@@ -75,7 +71,11 @@ def load_seen_codes():
         state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
+    except json.JSONDecodeError as error:
+        raise ValueError("State file contains invalid JSON") from error
 
+    if not isinstance(state, dict):
+        raise ValueError("State file must contain a JSON object")
     games = state.get("games")
     if not isinstance(games, dict):
         raise ValueError("State file has an invalid games object")
@@ -112,14 +112,12 @@ def save_seen_codes(games):
 
 def notification_text(game, code, rewards):
     reward_text = ", ".join(rewards) if rewards else "報酬情報なし"
-    lines = [
-        f"新しい{GAMES[game]}の交換コード: `{code}`",
-        f"報酬: {reward_text}",
-    ]
-    redeem_url = REDEEM_URLS[game]
-    if redeem_url is not None:
-        lines.append(f"交換ページ: {redeem_url}{quote(code, safe='')}")
-    return "\n".join(lines)
+    redeem_url = REDEEM_URL + quote(code, safe="")
+    return (
+        f"新しい{GAMES[game]}の交換コード: `{code}`\n"
+        f"報酬: {reward_text}\n"
+        f"交換ページ: {redeem_url}"
+    )
 
 
 def send_notification(webhook_url, content):
@@ -134,8 +132,11 @@ def send_notification(webhook_url, content):
         method="POST",
     )
     with urlopen(request, timeout=20) as response:
-        if response.status not in (200, 204):
-            raise RuntimeError(f"Discord webhook returned HTTP {response.status}")
+        status = getattr(response, "status", None)
+        if status is None:
+            status = response.getcode()
+        if status not in (200, 204):
+            raise RuntimeError(f"Discord webhook returned HTTP {status}")
 
 
 def main():
